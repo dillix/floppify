@@ -17,7 +17,7 @@ public enum ImageWriteError: Error, LocalizedError, Equatable, Sendable {
     case verifyReadFailed(TrackPosition)
     /// The first sector that read back differently.
     case verifyMismatch(lba: Int)
-    case deviceUnavailable(lba: Int)
+    case deviceUnavailable(phase: OperationPhase, lba: Int)
     case cancelled(phase: OperationPhase, nextTrack: Int)
 
     public var errorDescription: String? {
@@ -31,8 +31,10 @@ public enum ImageWriteError: Error, LocalizedError, Equatable, Sendable {
         case .verifyReadFailed(let position):
             "The written data could not be read back at \(Self.name(position))."
         case .verifyMismatch(let lba): "Verification failed: sector \(lba) differs from the image."
-        case .deviceUnavailable(let lba):
-            "The disk or the drive became unavailable at sector \(lba). The disk is incomplete."
+        case .deviceUnavailable(.verify, let lba):
+            "The disk or the drive became unavailable at sector \(lba) during verification. The disk was written but not fully verified."
+        case .deviceUnavailable(_, let lba):
+            "The disk or the drive became unavailable at sector \(lba) while writing. The disk is incomplete."
         case .cancelled(.verify, _): "Cancelled during verification. The disk was written but not fully verified."
         case .cancelled: "Writing was cancelled. The disk is incomplete."
         }

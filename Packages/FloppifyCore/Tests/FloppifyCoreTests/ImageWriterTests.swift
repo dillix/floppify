@@ -110,7 +110,7 @@ import Testing
     @Test func vanishedDeviceAbortsWriteWithoutRetry() async {
         let disk = FakeBlockDevice(format: .hd1440)
         disk.goneOnWrite = 20
-        await #expect(throws: ImageWriteError.deviceUnavailable(lba: 18)) {
+        await #expect(throws: ImageWriteError.deviceUnavailable(phase: .write, lba: 18)) {
             try await ImageWriter(device: disk).write(image)
         }
         #expect(disk.calls.count == 2)
@@ -119,7 +119,7 @@ import Testing
     @Test func vanishedDeviceAbortsVerifyWithoutRetry() async {
         let disk = FakeBlockDevice(format: .hd1440)
         disk.goneOnRead = 20
-        await #expect(throws: ImageWriteError.deviceUnavailable(lba: 18)) {
+        await #expect(throws: ImageWriteError.deviceUnavailable(phase: .verify, lba: 18)) {
             try await ImageWriter(device: disk).write(image)
         }
         #expect(disk.calls.filter { $0.kind == .read }.count == 2)
