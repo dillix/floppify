@@ -1,0 +1,50 @@
+name: Floppify
+
+options:
+  deploymentTarget:
+    macOS: "12.0"
+  createIntermediateGroups: true
+
+packages:
+  FloppifyCore:
+    path: Packages/FloppifyCore
+
+targets:
+  Floppify:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: FloppifyCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dillix.Floppify
+        PRODUCT_NAME: Floppify
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        # No App Sandbox: there is deliberately no entitlements file.
+        ENABLE_HARDENED_RUNTIME: YES
+        # Ad-hoc signing: builds and runs locally without a developer team.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ARCHS: "$(ARCHS_STANDARD)"
+        # Reserved for the C shim; set once the header exists.
+        # SWIFT_OBJC_BRIDGING_HEADER: App/Support/Floppify-Bridging-Header.h
+      configs:
+        Debug:
+          ONLY_ACTIVE_ARCH: YES
+        Release:
+          ONLY_ACTIVE_ARCH: NO
+
+schemes:
+  Floppify:
+    build:
+      targets:
+        Floppify: all
+    run:
+      config: Debug
+    archive:
+      config: Release
