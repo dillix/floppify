@@ -41,6 +41,15 @@ struct Fat12DirectorySlot {
         return ext.isEmpty ? name : "\(name).\(ext)"
     }
 
+    /// A new volume label entry; every field but name, attribute and time is zero.
+    static func labelEntry(_ label: VolumeLabel, timestamp: DosDateTime) -> [UInt8] {
+        var raw = label.bytes + [UInt8](repeating: 0, count: Fat12Geometry.directoryEntrySize - label.bytes.count)
+        raw[11] = Fat12Attributes.volumeLabel.rawValue
+        raw.setUInt16(timestamp.rawTime, at: 22)
+        raw.setUInt16(timestamp.rawDate, at: 24)
+        return raw
+    }
+
     var modified: DosDateTime? { timestamp(date: 24, time: 22) }
     var created: DosDateTime? { timestamp(date: 16, time: 14) }
 

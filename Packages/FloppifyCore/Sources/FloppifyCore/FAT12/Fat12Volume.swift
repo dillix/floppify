@@ -17,6 +17,12 @@ public struct Fat12Volume: Sendable {
     public let freeClusterCount: Int
     public let problems: [Fat12Problem]
 
+    public let bootability: Fat12Bootability
+    /// True if the boot sector ends with 0x55AA.
+    public let hasBootSignature: Bool
+    /// DOS system files found in the root, in uppercase.
+    public let systemFileNames: [String]
+
     /// The root entry wins, as in DOS. `NO NAME` in the BPB means no label.
     public var label: String? {
         rootLabel ?? (bpbLabel == "NO NAME" || bpbLabel == "" ? nil : bpbLabel)
@@ -89,5 +95,18 @@ public struct Fat12Volume: Sendable {
             }
         }
         rootLabel = label
+
+        hasBootSignature = bytes[510] == 0x55 && bytes[511] == 0xAA
+        let names = Set(root.filter { !$0.isDirectory }.map { $0.shortName.uppercased() })
+        let sets = [["IO.SYS", "MSDOS.SYS"], ["IBMBIO.COM", "IBMDOS.COM"], ["KERNEL.SYS"]]
+        systemFileNames = sets.joined().filter(names.contains)
+        // Our stub cannot boot, whatever files are on the disk.
+        bootability = if !hasBootSignature || BootStub.matches(bytes) {
+            .notBootable
+        } else if sets.contains(where: { $0.allSatisfy(names.contains) }) {
+            .systemDisk
+        } else {
+            .unknownBootCode
+        }
     }
 }
