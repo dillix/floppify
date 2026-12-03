@@ -76,7 +76,14 @@ import Testing
         let trash = builder.addDirectory("TRASHE~1", long: ".Trashes")
         builder.addFile("DS_STO~1", long: ".DS_Store", to: trash)
         let sub = builder.addDirectory("SUB", to: trash)
-        builder.addFile("KEEP.SYS", attributes: attributes, to: sub)
+        // A label entry (0x0C) owns no data.
+        if attributes == 0x04 {
+            builder.addFile("KEEP.SYS", attributes: attributes, to: sub)
+        } else {
+            _ = builder.addSlots([Fat12Builder.rawEntry(
+                Fat12Builder.short("KEEP.SYS"), attributes: attributes, cluster: 0, size: 0
+            )], to: sub)
+        }
         var image = builder.data
         let report = try clean(&image)
         #expect(report.skipped == [JunkSkip(path: ".Trashes", reason: .containsSystemEntry)])
@@ -135,6 +142,27 @@ import Testing
         }
         var image = builder.data
         #expect(throws: Fat12EditError.self) { try clean(&image) }
+        #expect(image == builder.data)
+    }
+
+    @Test func labelDirectoryHidingASystemFileAborts() throws {
+        var builder = Fat12Builder()
+        let trash = builder.addDirectory("TRASHE~1", long: ".Trashes")
+        let both = builder.addDirectory("BOTH", attributes: 0x18, to: trash)
+        builder.addFile("IO.SYS", attributes: 0x07, to: both)
+        var image = builder.data
+        #expect(throws: Fat12EditError.damaged([.invalidEntry(path: ".Trashes/BOTH")])) { try clean(&image) }
+        #expect(image == builder.data)
+    }
+
+    @Test func labelPointingAtJunkClusterAborts() throws {
+        var builder = Fat12Builder()
+        let junk = builder.addFile("DS_STO~1", long: ".DS_Store")
+        _ = builder.addSlots([Fat12Builder.rawEntry(
+            Fat12Builder.short("LABEL"), attributes: 0x08, cluster: junk.clusters[0], size: 0
+        )])
+        var image = builder.data
+        #expect(throws: Fat12EditError.damaged([.volumeLabelWithData(path: "LABEL")])) { try clean(&image) }
         #expect(image == builder.data)
     }
 

@@ -38,7 +38,17 @@ struct Fat12DirectoryReader {
                 longName.discard()
             } else if slot.isLongName {
                 longName.add(slot)
-            } else if slot.isVolumeLabel || slot.isDotEntry {
+            } else if slot.isLabelDirectory {
+                // Neither a label nor a directory that can be followed.
+                longName.discard()
+                problems.append(.invalidEntry(path: Self.join(path, slot.shortName)))
+            } else if slot.isVolumeLabel {
+                longName.discard()
+                // A label owns no data; one that claims some may share it with a file.
+                if slot.firstCluster != 0 || slot.size != 0 {
+                    problems.append(.volumeLabelWithData(path: Self.join(path, slot.shortName)))
+                }
+            } else if slot.isDotEntry {
                 longName.discard()
             } else {
                 entries.append(entry(slot, longName: longName.take(for: slot), path: path, depth: depth))
@@ -53,7 +63,7 @@ struct Fat12DirectoryReader {
         _ slot: Fat12DirectorySlot, longName: (name: String, offsets: [Int])?, path: String, depth: Int
     ) -> Fat12Entry {
         let name = longName?.name ?? slot.shortName
-        let fullPath = path.isEmpty ? name : "\(path)/\(name)"
+        let fullPath = Self.join(path, name)
         let isDirectory = slot.attributes.contains(.directory)
         if [slot.modified, slot.created].contains(where: { $0?.isValid == false }) {
             problems.append(.invalidDate(path: fullPath))
@@ -81,6 +91,10 @@ struct Fat12DirectoryReader {
             firstCluster: slot.firstCluster, clusters: clusters, children: children,
             slotOffset: slot.offset, longNameOffsets: longName?.offsets ?? []
         )
+    }
+
+    private static func join(_ path: String, _ name: String) -> String {
+        path.isEmpty ? name : "\(path)/\(name)"
     }
 
     /// `complete` is true if the chain ended properly. Clusters returned are all

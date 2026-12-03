@@ -180,6 +180,38 @@ import Testing
         #expect(parsed.root.map(\.name) == ["a long name", "Z"])
     }
 
+    @Test(arguments: [UInt8(0x18), 0x1C])
+    func labelDirectoryEntryIsInvalid(attributes: UInt8) throws {
+        var builder = Fat12Builder()
+        let sub = builder.addDirectory("SUB")
+        for directory in [nil, sub] {
+            _ = builder.addSlots([Fat12Builder.rawEntry(
+                Fat12Builder.short("BOTH"), attributes: attributes, cluster: 0, size: 0
+            )], to: directory)
+        }
+        let parsed = try volume(builder.data)
+        #expect(parsed.problems == [.invalidEntry(path: "SUB/BOTH"), .invalidEntry(path: "BOTH")])
+        #expect(parsed.problems.filter(\.isStructural) == parsed.problems)
+        #expect(parsed.rootLabel == nil)
+        #expect(parsed.root.map(\.name) == ["SUB"])
+        #expect(parsed.root.first?.children.isEmpty == true)
+    }
+
+    @Test(arguments: [(5, 0), (0, 100), (5, 100)])
+    func volumeLabelWithData(cluster: Int, size: Int) throws {
+        var builder = Fat12Builder()
+        let sub = builder.addDirectory("SUB")
+        for directory in [nil, sub] {
+            _ = builder.addSlots([Fat12Builder.rawEntry(
+                Fat12Builder.short("LABEL"), attributes: 0x08, cluster: cluster, size: size
+            )], to: directory)
+        }
+        let parsed = try volume(builder.data)
+        #expect(parsed.problems == [.volumeLabelWithData(path: "SUB/LABEL"), .volumeLabelWithData(path: "LABEL")])
+        #expect(parsed.problems.filter(\.isStructural) == parsed.problems)
+        #expect(parsed.rootLabel == "LABEL")
+    }
+
     @Test func invalidDates() throws {
         var builder = Fat12Builder()
         let file = builder.addFile("A")

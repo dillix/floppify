@@ -19,8 +19,15 @@ struct Fat12DirectorySlot {
     var isLongName: Bool { raw[11] & 0x0F == 0x0F }
 
     /// The only test for a volume label entry. Long name entries (0x0F) have the
-    /// volume bit set too and must not match.
-    var isVolumeLabel: Bool { !isFree && !isLongName && attributes.contains(.volumeLabel) }
+    /// volume bit set too and must not match, nor may a directory.
+    var isVolumeLabel: Bool {
+        !isFree && !isLongName && attributes.contains(.volumeLabel) && !attributes.contains(.directory)
+    }
+
+    /// An entry claiming to be both a volume label and a directory.
+    var isLabelDirectory: Bool {
+        !isFree && !isLongName && attributes.isSuperset(of: [.volumeLabel, .directory])
+    }
 
     var isDotEntry: Bool {
         raw[0] == 0x2E && (raw[1] == 0x20 || raw[1] == 0x2E) && raw[2 ..< 11].allSatisfy { $0 == 0x20 }

@@ -13,6 +13,10 @@ public enum Fat12Problem: Equatable, Sendable {
     /// A directory shares clusters with another directory.
     case directoryLoop(path: String)
     case directoryTooDeep(path: String)
+    /// An entry with both the volume label and the directory attribute.
+    case invalidEntry(path: String)
+    /// A volume label entry with a first cluster or a size.
+    case volumeLabelWithData(path: String)
     case sizeMismatch(path: String)
     /// Long name entries that do not belong to any file. `directory` is empty for the root.
     case orphanLongName(directory: String)
@@ -22,7 +26,8 @@ public enum Fat12Problem: Equatable, Sendable {
     public var isStructural: Bool {
         switch self {
         case .fatCopiesDiffer, .chainLoop, .clusterOutOfRange, .brokenChain,
-             .badClusterInChain, .crossLink, .directoryLoop, .directoryTooDeep:
+             .badClusterInChain, .crossLink, .directoryLoop, .directoryTooDeep,
+             .invalidEntry, .volumeLabelWithData:
             true
         case .fatMediaMismatch, .sizeMismatch, .orphanLongName, .invalidDate:
             false

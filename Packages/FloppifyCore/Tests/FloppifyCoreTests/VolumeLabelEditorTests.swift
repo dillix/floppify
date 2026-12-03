@@ -76,6 +76,17 @@ import Testing
         #expect(image[builder.rootSlots[0] ..< slot] == builder.data[builder.rootSlots[0] ..< slot])
     }
 
+    @Test func labelDirectoryEntryIsNeverTheLabel() throws {
+        var builder = Fat12Builder()
+        let both = builder.addDirectory("BOTH", attributes: 0x18)
+        var image = builder.data
+        _ = try set("NEW", in: &image)
+        #expect(image[both.slot ..< both.slot + 32] == builder.data[both.slot ..< both.slot + 32])
+        let next = builder.rootSlots[1]
+        #expect(String(decoding: image[next ..< next + 11], as: UTF8.self) == "NEW        ")
+        #expect(try volume(image).rootLabel == "NEW")
+    }
+
     @Test func deletedLabelIsNotTheLabel() throws {
         var builder = Fat12Builder()
         builder.addFile("A")
