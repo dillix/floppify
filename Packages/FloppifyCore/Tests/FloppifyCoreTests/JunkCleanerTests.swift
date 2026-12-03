@@ -91,6 +91,35 @@ import Testing
         #expect(image == builder.data)
     }
 
+    @Test(arguments: [(5, 0), (0, 100), (5, 100)])
+    func archivedLongNameBitsLabelWithDataAborts(cluster: Int, size: Int) throws {
+        var builder = Fat12Builder()
+        builder.addFile("DS_STO~1", long: ".DS_Store")
+        _ = builder.addSlots([Fat12Builder.rawEntry(
+            Fat12Builder.short("LABEL"), attributes: 0x2F, cluster: cluster, size: size
+        )])
+        var image = builder.data
+        let problems = [Fat12Problem.volumeLabelWithData(path: "LABEL")]
+        #expect(try volume(image).problems.filter(\.isStructural) == problems)
+        #expect(throws: Fat12EditError.damaged(problems)) { try clean(&image) }
+        #expect(image == builder.data)
+    }
+
+    /// It has the System bit, so it protects the folder.
+    @Test func archivedLongNameBitsEntryKeepsJunkDirectory() throws {
+        var builder = Fat12Builder()
+        let trash = builder.addDirectory("TRASHE~1", long: ".Trashes")
+        builder.addFile("DS_STO~1", long: ".DS_Store", to: trash)
+        _ = builder.addSlots([Fat12Builder.rawEntry(
+            Fat12Builder.short("LABEL"), attributes: 0x2F, cluster: 0, size: 0
+        )], to: trash)
+        var image = builder.data
+        let report = try clean(&image)
+        #expect(report.skipped == [JunkSkip(path: ".Trashes", reason: .containsSystemEntry)])
+        #expect(report.removed == [])
+        #expect(image == builder.data)
+    }
+
     @Test(arguments: FloppyFormat.allCases)
     func removesNestedJunkAndSubtrees(format: FloppyFormat) throws {
         var builder = Fat12Builder(format)

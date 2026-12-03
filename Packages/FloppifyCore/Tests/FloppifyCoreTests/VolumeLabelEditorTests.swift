@@ -87,6 +87,24 @@ import Testing
         #expect(try volume(image).rootLabel == "NEW")
     }
 
+    /// 0x2F has all the long name bits plus archive, which makes it a label.
+    @Test func archivedLongNameBitsEntryIsTheLabel() throws {
+        var builder = Fat12Builder()
+        let slot = builder.addSlots([Fat12Builder.rawEntry(
+            Array("OLD        ".utf8), attributes: 0x2F, cluster: 0, size: 0
+        )])[0]
+        var image = builder.data
+        let parsed = try volume(image)
+        #expect(parsed.rootLabel == "OLD")
+        #expect(parsed.problems.isEmpty)
+        _ = try set("NEW", in: &image)
+        var expected = builder.data
+        for start in [0x2B, slot] {
+            expected.replaceSubrange(start ..< start + 11, with: Array("NEW        ".utf8))
+        }
+        #expect(image == expected)
+    }
+
     @Test func deletedLabelIsNotTheLabel() throws {
         var builder = Fat12Builder()
         builder.addFile("A")
