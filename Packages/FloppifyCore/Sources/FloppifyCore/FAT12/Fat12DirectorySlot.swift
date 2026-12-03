@@ -16,7 +16,8 @@ struct Fat12DirectorySlot {
     var isDeleted: Bool { raw[0] == Self.deletedMarker }
     var isFree: Bool { isEnd || isDeleted }
     var attributes: Fat12Attributes { Fat12Attributes(rawValue: raw[11]) }
-    var isLongName: Bool { raw[11] & 0x0F == 0x0F }
+    /// The FAT test: directory and archive bits clear, bits 6 and 7 ignored.
+    var isLongName: Bool { raw[11] & 0x3F == 0x0F }
 
     /// The only test for a volume label entry. Long name entries (0x0F) have the
     /// volume bit set too and must not match, nor may a directory.

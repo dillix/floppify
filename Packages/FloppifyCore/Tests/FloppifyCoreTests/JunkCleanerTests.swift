@@ -145,10 +145,11 @@ import Testing
         #expect(image == builder.data)
     }
 
-    @Test func labelDirectoryHidingASystemFileAborts() throws {
+    @Test(arguments: [UInt8(0x18), 0x1F])
+    func labelDirectoryHidingASystemFileAborts(attributes: UInt8) throws {
         var builder = Fat12Builder()
         let trash = builder.addDirectory("TRASHE~1", long: ".Trashes")
-        let both = builder.addDirectory("BOTH", attributes: 0x18, to: trash)
+        let both = builder.addDirectory("BOTH", attributes: attributes, to: trash)
         builder.addFile("IO.SYS", attributes: 0x07, to: both)
         var image = builder.data
         #expect(throws: Fat12EditError.damaged([.invalidEntry(path: ".Trashes/BOTH")])) { try clean(&image) }

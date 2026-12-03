@@ -180,7 +180,7 @@ import Testing
         #expect(parsed.root.map(\.name) == ["a long name", "Z"])
     }
 
-    @Test(arguments: [UInt8(0x18), 0x1C])
+    @Test(arguments: [UInt8(0x18), 0x1C, 0x1F, 0x3F])
     func labelDirectoryEntryIsInvalid(attributes: UInt8) throws {
         var builder = Fat12Builder()
         let sub = builder.addDirectory("SUB")
@@ -195,6 +195,18 @@ import Testing
         #expect(parsed.rootLabel == nil)
         #expect(parsed.root.map(\.name) == ["SUB"])
         #expect(parsed.root.first?.children.isEmpty == true)
+    }
+
+    /// Bits 6 and 7 are not part of the long name test.
+    @Test(arguments: [UInt8(0x4F), 0x8F])
+    func reservedAttributeBitsKeepALongNameEntry(attributes: UInt8) throws {
+        var builder = Fat12Builder()
+        let file = builder.addFile("LONGNA~1", long: "long name.txt")
+        for slot in file.longNameSlots { builder.bytes[slot + 11] = attributes }
+        let parsed = try volume(builder.data)
+        #expect(parsed.root.map(\.longName) == ["long name.txt"])
+        #expect(parsed.rootLabel == nil)
+        #expect(parsed.problems.isEmpty)
     }
 
     @Test(arguments: [(5, 0), (0, 100), (5, 100)])
