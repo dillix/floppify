@@ -1,0 +1,25 @@
+import Foundation
+
+/// Why an in-place operation was refused. The image is left unchanged.
+public enum Fat12EditError: Error, LocalizedError, Equatable, Sendable {
+    case notFAT12(Fat12Rejection)
+    case truncated(Fat12Damage)
+    case rootDirectoryFull
+    /// The volume is too damaged to be changed safely.
+    case damaged([Fat12Problem])
+    case systemAreaSector(lba: Int)
+    case sectorOutsideVolume(lba: Int)
+    case clusterInUse(cluster: Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notFAT12: "This is not a FAT12 disk."
+        case .truncated: "The image is shorter than its file system."
+        case .rootDirectoryFull: "The root directory is full, so no label entry can be added."
+        case .damaged: "The file system is damaged. Nothing was changed."
+        case .systemAreaSector(let lba): "Sector \(lba) is in the system area, so the disk cannot be used."
+        case .sectorOutsideVolume(let lba): "Sector \(lba) is not part of the data area."
+        case .clusterInUse(let cluster): "Cluster \(cluster) belongs to a file."
+        }
+    }
+}
