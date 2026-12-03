@@ -9,6 +9,11 @@ import Foundation
 /// and the real boot sector is written only after everything else is written,
 /// verified and marked. An erase interrupted or failing in between leaves no
 /// file system claim; `EraseError` and `EraseOutcome` name the exceptions.
+///
+/// Progress events do not cover the initial clearing of sector 0 or the final
+/// FAT and boot sector writes. A sector reported good during the run can still
+/// fail there, so a sector map must overlay `badSystemSectors` from an
+/// `EraseOutcome.unusable` result after the run.
 public struct DiskEraser: Sendable {
     static let writeRetries = 2
     static let verifyReadRetries = 3
@@ -84,7 +89,7 @@ public struct DiskEraser: Sendable {
                     return .unusable(badSystemSectors: [0], bootSectorMayRemain: true)
                 }
             } catch {
-                throw unavailable(error)
+                throw .deviceUnavailableWhileClearing(lba: error.lba)
             }
 
             for pass in [OperationPhase.write, .verify] {

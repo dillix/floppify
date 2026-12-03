@@ -8,5 +8,9 @@ public enum EraseOutcome: Equatable, Sendable {
     /// system. It is true if sector 0 could not be cleared and checked: either
     /// at the start, where nothing else has been touched and the old file system
     /// may be intact, or after the new boot sector failed to read back.
+    ///
+    /// Progress events do not cover the initial clearing of sector 0 or the
+    /// final FAT and boot sector writes, so a sector map must overlay
+    /// `badSystemSectors` after the run.
     case unusable(badSystemSectors: [Int], bootSectorMayRemain: Bool)
 }

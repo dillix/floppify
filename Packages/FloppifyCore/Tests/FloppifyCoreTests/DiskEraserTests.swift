@@ -199,7 +199,7 @@ import Testing
         let disk = Self.usedDisk()
         Self.onSingleWrite(2, of: 0, disk) { $0.goneOnRead = 0 }
         await #expect(throws: EraseError.unverifiedBootSector(lba: 0)) { try await Self.erase(disk) }
-        #expect(EraseError.unverifiedBootSector(lba: 0).filesystemDestroyed)
+        #expect(EraseError.unverifiedBootSector(lba: 0).filesystemDestroyed == true)
     }
 
     @Test func transientErrorsAreRecovered() async throws {
@@ -254,6 +254,32 @@ import Testing
             try result.get()
         }
         expectNoFileSystem(disk)
+    }
+
+    @Test(arguments: ["write", "read"])
+    func deviceGoneWhileClearingSectorZero(kind: String) async {
+        let disk = Self.usedDisk()
+        if kind == "write" { disk.goneOnWrite = 0 }
+        if kind == "read" { disk.goneOnRead = 0 }
+        let error = EraseError.deviceUnavailableWhileClearing(lba: 0)
+        await #expect(throws: error) { try await Self.erase(disk) }
+        #expect(disk.calls.count == (kind == "write" ? 1 : 2))
+        #expect(error.filesystemDestroyed == nil)
+        #expect(error.errorDescription?.hasSuffix(
+            "The disk may no longer have a file system; erase it again."
+        ) == true)
+        // A write that never landed leaves the old disk as it was.
+        if kind == "write" { #expect(disk.contents == BootDisk(.hd1440).builder.data) }
+    }
+
+    @Test func laterInterruptionsStayDefinite() {
+        let errors: [EraseError] = [
+            .deviceUnavailable(phase: .write, lba: 90, filesystemDestroyed: true),
+            .cancelled(phase: .verify, nextTrack: 1, filesystemDestroyed: true),
+        ]
+        for error in errors {
+            #expect(error.errorDescription?.hasSuffix("The disk no longer has a file system; erase it again.") == true)
+        }
     }
 
     @Test func deviceGoneWhileWriting() async {
