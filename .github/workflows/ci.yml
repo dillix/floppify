@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# One compiler version everywhere: the Linux container and Xcode move together.
+env:
+  XCODE_DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  XCODEGEN_VERSION: "2.49.0"
+  XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+
+jobs:
+  core-linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.2.4-noble
+    timeout-minutes: 20
+    steps:
+      - name: Toolchain versions
+        run: swift --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test Core
+        working-directory: Packages/FloppifyCore
+        run: swift test
+
+  core-macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Select Xcode and print versions
+        run: |
+          if [ ! -d "$XCODE_DEVELOPER_DIR" ]; then
+            echo "::error::Pinned Xcode not found at $XCODE_DEVELOPER_DIR on this runner"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE_DEVELOPER_DIR" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$XCODE_DEVELOPER_DIR"
+          swift --version
+          xcodebuild -version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test Core
+        working-directory: Packages/FloppifyCore
+        run: swift test
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Select Xcode and print versions
+        run: |
+          if [ ! -d "$XCODE_DEVELOPER_DIR" ]; then
+            echo "::error::Pinned Xcode not found at $XCODE_DEVELOPER_DIR on this runner"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE_DEVELOPER_DIR" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$XCODE_DEVELOPER_DIR"
+          swift --version
+          xcodebuild -version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build Debug
+        run: |
+          xcodebuild -project Floppify.xcodeproj -scheme Floppify -configuration Debug \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+
+  app-universal:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Select Xcode and print versions
+        run: |
+          if [ ! -d "$XCODE_DEVELOPER_DIR" ]; then
+            echo "::error::Pinned Xcode not found at $XCODE_DEVELOPER_DIR on this runner"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE_DEVELOPER_DIR" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$XCODE_DEVELOPER_DIR"
+          swift --version
+          xcodebuild -version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build Release
+        run: |
+          xcodebuild -project Floppify.xcodeproj -scheme Floppify -configuration Release \
+            -destination "generic/platform=macOS" -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Check architectures
+        run: |
+          archs=$(lipo -archs DerivedData/Build/Products/Release/Floppify.app/Contents/MacOS/Floppify)
+          echo "Architectures: $archs"
+          sorted=$(echo "$archs" | tr ' ' '\n' | sort | tr '\n' ' ')
+          [ "$sorted" = "arm64 x86_64 " ] || { echo "::error::Expected x86_64 and arm64, got: $archs"; exit 1; }
