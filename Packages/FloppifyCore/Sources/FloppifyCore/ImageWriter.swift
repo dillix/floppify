@@ -62,7 +62,7 @@ public struct ImageWriter: Sendable {
                     device, lba: sectors.lowerBound, data: data, retries: writeRetries
                 )
             } catch {
-                throw .deviceUnavailable(lba: error.lba)
+                throw .deviceUnavailable(phase: .write, lba: error.lba)
             }
             guard outcome.succeeded else {
                 report(.write, position, sectors.map { SectorResult(lba: $0, status: .bad) },
@@ -96,7 +96,7 @@ public struct ImageWriter: Sendable {
                     device, lba: sectors.lowerBound, count: sectors.count, retries: verifyReadRetries
                 )
             } catch {
-                throw .deviceUnavailable(lba: error.lba)
+                throw .deviceUnavailable(phase: .verify, lba: error.lba)
             }
             guard let readBack = outcome.data else {
                 report(.verify, position, sectors.map { SectorResult(lba: $0, status: .bad) },
