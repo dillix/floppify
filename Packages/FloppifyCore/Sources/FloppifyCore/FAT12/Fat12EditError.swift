@@ -10,6 +10,10 @@ public enum Fat12EditError: Error, LocalizedError, Equatable, Sendable {
     case systemAreaSector(lba: Int)
     case sectorOutsideVolume(lba: Int)
     case clusterInUse(cluster: Int)
+    case notFound(path: String)
+    case notADirectory(path: String)
+    /// The path names more than one entry.
+    case ambiguousPath(path: String)
 
     public var errorDescription: String? {
         switch self {
@@ -20,6 +24,9 @@ public enum Fat12EditError: Error, LocalizedError, Equatable, Sendable {
         case .systemAreaSector(let lba): "Sector \(lba) is in the system area, so the disk cannot be used."
         case .sectorOutsideVolume(let lba): "Sector \(lba) is not part of the data area."
         case .clusterInUse(let cluster): "Cluster \(cluster) belongs to a file."
+        case .notFound(let path): "\(path) was not found."
+        case .notADirectory(let path): "\(path) is not a directory."
+        case .ambiguousPath(let path): "\(path) matches more than one entry."
         }
     }
 }
