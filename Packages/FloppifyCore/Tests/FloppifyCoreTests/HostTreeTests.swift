@@ -43,6 +43,7 @@ func withScratchDirectory<T>(_ body: (URL) throws -> T) throws -> T {
             #expect(read.skippedJunk.map { URL(fileURLWithPath: $0).lastPathComponent } == ["._a", ".DS_Store"].sorted())
             let everything = try HostTreeReader.read([url], skippingMacJunk: false)
             #expect(everything.skippedJunk == [])
+            #expect(everything.nodes.first?.content == .directory([file(".DS_Store"), file("._a"), file("a")]))
         }
     }
 

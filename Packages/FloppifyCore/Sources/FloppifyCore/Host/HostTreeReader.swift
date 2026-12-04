@@ -49,10 +49,10 @@ public enum HostTreeReader {
             return FileTreeNode(name: name, modified: modified, content: .file(data))
         case .directory:
             guard depth < Fat12DirectoryReader.maxDepth,
-                  let names = try? FileManager.default.contentsOfDirectory(atPath: url.path)
+                  let names = HostDirectory.names(in: url)
             else { throw HostTreeError(path: url.path, reason: .unreadable) }
             var children: [FileTreeNode] = []
-            for child in names.sorted() {
+            for child in names {
                 if let node = try node(url.appendingPathComponent(child), depth: depth + 1, &context) {
                     children.append(node)
                 }
