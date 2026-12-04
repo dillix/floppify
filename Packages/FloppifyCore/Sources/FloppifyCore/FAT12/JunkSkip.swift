@@ -5,6 +5,8 @@ public struct JunkSkip: Equatable, Sendable {
         case systemAttribute
         /// A directory with a System entry somewhere inside it.
         case containsSystemEntry
+        /// A root entry named like a DOS system file.
+        case systemFileName
     }
 
     public let path: String

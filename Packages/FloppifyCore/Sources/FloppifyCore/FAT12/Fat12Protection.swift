@@ -17,7 +17,7 @@ enum Fat12Protection {
     }
 
     /// Either name counts, as the two need not be related.
-    private static func isRootSystemFile(shortName: String, longName: String?, inRoot: Bool) -> Bool {
+    static func isRootSystemFile(shortName: String, longName: String?, inRoot: Bool) -> Bool {
         inRoot && [shortName, longName].compactMap { $0 }.map(Fat12NameFold.fold).contains(where: rootNames.contains)
     }
 
