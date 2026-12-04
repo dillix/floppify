@@ -1,7 +1,8 @@
 /// Finds entries of a parsed volume by `/`-separated paths.
 ///
-/// A component matches long names first, then short names, without regard to
-/// case. A component that matches several entries is refused, never guessed.
+/// A component matches the names entries are listed under (the long name, else
+/// the short name) and, failing that, short aliases, without regard to case. A
+/// component that matches several entries is refused, never guessed.
 enum Fat12PathResolver {
     /// The chain of entries from the root to `path`. Empty for the root.
     static func resolve(_ path: String, in root: [Fat12Entry]) throws(Fat12EditError) -> [Fat12Entry] {
@@ -26,10 +27,10 @@ enum Fat12PathResolver {
         return found
     }
 
-    /// Entries whose long name is `name`; failing that, whose short name is.
+    /// Entries listed as `name`; failing that, those with that short alias.
     static func matches(_ name: String, in entries: [Fat12Entry]) -> [Fat12Entry] {
         let folded = Fat12NameFold.fold(name)
-        let long = entries.filter { $0.longName.map(Fat12NameFold.fold) == folded }
-        return long.isEmpty ? entries.filter { Fat12NameFold.fold($0.shortName) == folded } : long
+        let listed = entries.filter { Fat12NameFold.fold($0.name) == folded }
+        return listed.isEmpty ? entries.filter { Fat12NameFold.fold($0.shortName) == folded } : listed
     }
 }

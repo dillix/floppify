@@ -21,17 +21,25 @@ enum Fat12Removal {
     }
 
     /// Whether any entry below `directory` matches. Looks at the raw slots, so
-    /// that entries the parser does not list count too.
+    /// that entries the parser does not list count too. `matches` is given each
+    /// slot with its long name, if it has a valid one.
     static func holdsEntry(
         _ directory: Fat12Entry, in bytes: [UInt8], _ geometry: Fat12Geometry,
-        where matches: (Fat12DirectorySlot) -> Bool
+        where matches: (Fat12DirectorySlot, String?) -> Bool
     ) -> Bool {
         guard directory.isDirectory else { return false }
+        var longName = LongNameAssembler()
         for cluster in directory.clusters {
             let range = geometry.byteRange(ofCluster: cluster)
             for offset in stride(from: range.lowerBound, to: range.upperBound, by: Fat12Geometry.directoryEntrySize) {
                 let slot = Fat12DirectorySlot(bytes, at: offset)
-                if !slot.isFree, !slot.isLongName, !slot.isDotEntry, matches(slot) { return true }
+                if slot.isFree || slot.isDotEntry {
+                    longName.discard()
+                } else if slot.isLongName {
+                    longName.add(slot)
+                } else if matches(slot, longName.take(for: slot)?.name) {
+                    return true
+                }
             }
         }
         return directory.children.contains { holdsEntry($0, in: bytes, geometry, where: matches) }

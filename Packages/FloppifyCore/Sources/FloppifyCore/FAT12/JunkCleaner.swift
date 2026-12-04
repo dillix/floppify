@@ -40,7 +40,7 @@ public enum JunkCleaner {
             }
             if entry.attributes.contains(.system) {
                 findings.skipped.append(JunkSkip(path: fullPath, reason: .systemAttribute))
-            } else if Fat12Removal.holdsEntry(entry, in: bytes, geometry, where: { $0.attributes.contains(.system) }) {
+            } else if Fat12Removal.holdsEntry(entry, in: bytes, geometry, where: { slot, _ in slot.attributes.contains(.system) }) {
                 findings.skipped.append(JunkSkip(path: fullPath, reason: .containsSystemEntry))
             } else {
                 findings.removed += Fat12Removal.remove(entry, path: fullPath, from: &bytes, geometry)

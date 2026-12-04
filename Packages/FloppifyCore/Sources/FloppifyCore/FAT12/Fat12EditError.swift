@@ -14,6 +14,10 @@ public enum Fat12EditError: Error, LocalizedError, Equatable, Sendable {
     case notADirectory(path: String)
     /// The path names more than one entry.
     case ambiguousPath(path: String)
+    /// The operation cannot be applied to the root directory.
+    case rootDirectory
+    /// Entries that need explicit permission to be destroyed.
+    case protected(paths: [String])
 
     public var errorDescription: String? {
         switch self {
@@ -27,6 +31,8 @@ public enum Fat12EditError: Error, LocalizedError, Equatable, Sendable {
         case .notFound(let path): "\(path) was not found."
         case .notADirectory(let path): "\(path) is not a directory."
         case .ambiguousPath(let path): "\(path) matches more than one entry."
+        case .rootDirectory: "The root directory cannot be deleted."
+        case .protected(let paths): "Protected: \(paths.joined(separator: ", "))."
         }
     }
 }
