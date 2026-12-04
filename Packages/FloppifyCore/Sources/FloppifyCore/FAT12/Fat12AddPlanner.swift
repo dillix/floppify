@@ -16,6 +16,20 @@ struct Fat12AddPlanner {
         }
     }
 
+    /// A directory being filled, kept on the heap instead of in a stack frame:
+    /// recursion this deep overflows the small stacks of secondary threads.
+    private struct Level {
+        let directory: Int
+        let inputs: [Input]
+        let reused: [Int: Range<Int>]
+        var taken: Set<[UInt16]>
+        let reserved: Set<[UInt16]>
+        let depth: Int
+        let source: String
+        let path: String
+        var next = 0
+    }
+
     private struct RootNeed {
         var needed = 0
         var free = 0
@@ -47,8 +61,8 @@ struct Fat12AddPlanner {
     ) throws(Fat12EditError) -> Fat12AddPlan {
         let path = chain.map(\.name).joined(separator: "/")
         let target = existingDirectory(chain.last, path: path)
-        try fill(target, with: nodes, existing: chain.last?.children ?? volume.root,
-                 depth: chain.count, source: "", path: path)
+        try fill(open(target, with: nodes, existing: chain.last?.children ?? volume.root,
+                      depth: chain.count, source: "", path: path))
         try checkCapacity(freeClusters: volume.freeClusterCount)
         return plan
     }
@@ -69,10 +83,11 @@ struct Fat12AddPlanner {
         return plan.directories.count - 1
     }
 
-    private mutating func fill(
+    /// Resolves the inputs of a directory and frees what they replace.
+    private mutating func open(
         _ directory: Int, with nodes: [FileTreeNode], existing: [Fat12Entry],
         depth: Int, source: String, path: String
-    ) throws(Fat12EditError) {
+    ) throws(Fat12EditError) -> Level {
         let inRoot = plan.directories[directory].isRoot
         let inputs = try resolve(nodes, existing: existing, inRoot: inRoot, source: source, path: path)
 
@@ -92,25 +107,48 @@ struct Fat12AddPlanner {
         // Names inputs ask for by themselves are never given out as aliases.
         let reserved = Set(inputs.filter { naming == .long || $0.requested.isFaithful }
             .map { Fat12NameFold.fold($0.requested.text) })
+        return Level(directory: directory, inputs: inputs, reused: reused, taken: taken,
+                     reserved: reserved, depth: depth, source: source, path: path)
+    }
 
-        for (index, input) in inputs.enumerated() {
-            let sourcePath = Self.join(source, input.node.name)
-            if let merged = input.merged {
-                let storedPath = Self.join(path, merged.name)
-                guard case .directory(let children) = input.node.content else { continue }
-                let target = existingDirectory(merged, path: storedPath)
-                try fill(target, with: children, existing: merged.children,
-                         depth: depth + 1, source: sourcePath, path: storedPath)
+    /// Plans the tree depth first: the contents of a directory come before
+    /// whatever follows it.
+    private mutating func fill(_ first: Level) throws(Fat12EditError) {
+        var levels = [first]
+        while let level = levels.last {
+            guard level.next < level.inputs.count else {
+                levels.removeLast()
                 continue
             }
-            let short = try shortName(for: input.requested, source: sourcePath, taken: taken, reserved: reserved)
-            let storedName = input.requested.isShortOnly ? short.text : input.requested.text
-            let storedPath = Self.join(path, storedName)
-            taken.insert(Fat12NameFold.fold(short.text))
-            taken.insert(Fat12NameFold.fold(storedName))
-            try add(input, short: short, to: directory, reusing: reused[index],
-                    depth: depth, source: sourcePath, path: storedPath)
+            let top = levels.count - 1
+            levels[top].next += 1
+            if let child = try plan(level.next, of: &levels[top]) { levels.append(child) }
         }
+    }
+
+    /// Plans one input; returns the directory to fill next, if it is one.
+    private mutating func plan(_ index: Int, of level: inout Level) throws(Fat12EditError) -> Level? {
+        let input = level.inputs[index]
+        let sourcePath = Self.join(level.source, input.node.name)
+        if let merged = input.merged {
+            guard case .directory(let children) = input.node.content else { return nil }
+            let storedPath = Self.join(level.path, merged.name)
+            let target = existingDirectory(merged, path: storedPath)
+            return try open(target, with: children, existing: merged.children,
+                            depth: level.depth + 1, source: sourcePath, path: storedPath)
+        }
+        let short = try shortName(for: input.requested, source: sourcePath,
+                                  taken: level.taken, reserved: level.reserved)
+        let storedName = input.requested.isShortOnly ? short.text : input.requested.text
+        let storedPath = Self.join(level.path, storedName)
+        level.taken.insert(Fat12NameFold.fold(short.text))
+        level.taken.insert(Fat12NameFold.fold(storedName))
+        guard let (target, children) = try add(
+            input, short: short, to: level.directory, reusing: level.reused[index],
+            depth: level.depth, path: storedPath, source: sourcePath
+        ) else { return nil }
+        return try open(target, with: children, existing: [], depth: level.depth + 1,
+                        source: sourcePath, path: storedPath)
     }
 
     /// Matches every input against the directory.
@@ -211,8 +249,8 @@ struct Fat12AddPlanner {
 
     private mutating func add(
         _ input: Input, short: Fat12ShortName, to directory: Int, reusing: Range<Int>?,
-        depth: Int, source: String, path: String
-    ) throws(Fat12EditError) {
+        depth: Int, path: String, source: String
+    ) throws(Fat12EditError) -> (directory: Int, children: [FileTreeNode])? {
         let (modified, clamped) = DosDateTime.clamping(input.node.modified ?? Date(), timeZone: timeZone)
         if clamped { plan.clamped.append(path) }
 
@@ -246,9 +284,8 @@ struct Fat12AddPlanner {
             )
         }
         // Planned even if the entry did not fit, so that the cost is complete.
-        if let children, case .directory(let index) = target {
-            try fill(index, with: children, existing: [], depth: depth + 1, source: source, path: path)
-        }
+        guard let children, case .directory(let index) = target else { return nil }
+        return (index, children)
     }
 
     /// Takes slots, growing a subdirectory as needed. Nil if the root is full.
