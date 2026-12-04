@@ -58,6 +58,20 @@ struct Fat12DirectorySlot {
         return raw
     }
 
+    /// A new short entry. Creation and access fields stay zero, as in DOS, and
+    /// so do the lowercase flags.
+    static func entry(
+        _ name: [UInt8], attributes: Fat12Attributes, cluster: Int, size: Int, modified: DosDateTime
+    ) -> [UInt8] {
+        var raw = name + [UInt8](repeating: 0, count: Fat12Geometry.directoryEntrySize - name.count)
+        raw[11] = attributes.rawValue
+        raw.setUInt16(modified.rawTime, at: 22)
+        raw.setUInt16(modified.rawDate, at: 24)
+        raw.setUInt16(UInt16(truncatingIfNeeded: cluster), at: 26)
+        raw.setUInt32(UInt32(truncatingIfNeeded: size), at: 28)
+        return raw
+    }
+
     var modified: DosDateTime? { timestamp(date: 24, time: 22) }
     var created: DosDateTime? { timestamp(date: 16, time: 14) }
 
