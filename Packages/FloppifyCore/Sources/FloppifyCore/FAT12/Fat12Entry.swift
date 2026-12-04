@@ -19,6 +19,8 @@ public struct Fat12Entry: Equatable, Sendable {
     public let children: [Fat12Entry]
 
     public var isDirectory: Bool { attributes.contains(.directory) }
+    /// Number of contiguous cluster runs in the chain; 0 for an empty file.
+    public var fragmentCount: Int { Fat12Fragmentation.runCount(clusters) }
 
     /// Byte offset of the short entry in the volume.
     let slotOffset: Int

@@ -32,6 +32,8 @@ public struct Fat12Volume: Sendable {
     public var totalBytes: Int { geometry.clusterCount * geometry.clusterSize }
     public var freeBytes: Int { freeClusterCount * geometry.clusterSize }
     public var badByteCount: Int { badClusters.count * geometry.clusterSize }
+    /// Files stored in more than one piece, in tree order.
+    public var fragmentedFiles: [Fat12Fragmentation] { Fat12Fragmentation.files(in: root, path: "") }
 
     /// Parses a raw volume image. Safe on arbitrary bytes.
     public static func parse(_ image: Data) -> Fat12ParseResult {
