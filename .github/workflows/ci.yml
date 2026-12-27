@@ -56,11 +56,13 @@ jobs:
         working-directory: Packages/FloppifyCore
         run: swift test
 
+  # The arm64 app builds need macOS 26: on macos-15 arm64 runners, actool from
+  # Xcode 26 can crash on .icon files or exit 0 without producing the icon.
   app:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-26, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -91,9 +93,19 @@ jobs:
         run: |
           xcodebuild -project Floppify.xcodeproj -scheme Floppify -configuration Debug \
             -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Check app icon
+        run: |
+          contents=DerivedData/Build/Products/Debug/Floppify.app/Contents
+          for file in Assets.car AppIcon.icns; do
+            [ -s "$contents/Resources/$file" ] || { echo "::error::App icon check: $file is missing or empty in the built app"; exit 1; }
+          done
+          for key in CFBundleIconName CFBundleIconFile; do
+            value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$contents/Info.plist") || value="(not set)"
+            [ "$value" = "AppIcon" ] || { echo "::error::App icon check: $key in Info.plist is '$value', expected 'AppIcon'"; exit 1; }
+          done
 
   app-universal:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - name: Select Xcode and print versions
@@ -124,6 +136,16 @@ jobs:
           xcodebuild -project Floppify.xcodeproj -scheme Floppify -configuration Release \
             -destination "generic/platform=macOS" -derivedDataPath DerivedData \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Check app icon
+        run: |
+          contents=DerivedData/Build/Products/Release/Floppify.app/Contents
+          for file in Assets.car AppIcon.icns; do
+            [ -s "$contents/Resources/$file" ] || { echo "::error::App icon check: $file is missing or empty in the built app"; exit 1; }
+          done
+          for key in CFBundleIconName CFBundleIconFile; do
+            value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$contents/Info.plist") || value="(not set)"
+            [ "$value" = "AppIcon" ] || { echo "::error::App icon check: $key in Info.plist is '$value', expected 'AppIcon'"; exit 1; }
+          done
       - name: Check architectures
         run: |
           archs=$(lipo -archs DerivedData/Build/Products/Release/Floppify.app/Contents/MacOS/Floppify)

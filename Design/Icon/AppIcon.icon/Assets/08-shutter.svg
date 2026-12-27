@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<g transform="translate(512 512) scale(1.2427) translate(-512 -512) rotate(-10 512 522)">
+<path fill-rule="evenodd" fill="#DDE2E9" d="M402 262H622Q632 262 632 272V428Q632 438 622 438H402Q392 438 392 428V272Q392 262 402 262Z M548 292H584Q592 292 592 300V392Q592 400 584 400H548Q540 400 540 392V300Q540 292 548 292Z"/>
+<rect x="392" y="414" width="240" height="24" rx="6" fill="#BFC6D0"/>
+</g>
+</svg>

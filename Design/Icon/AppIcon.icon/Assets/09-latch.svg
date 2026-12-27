@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<g transform="translate(512 512) scale(1.2427) translate(-512 -512) rotate(-10 512 522)">
+<path d="M312 296L344 296L328 320Z" fill="#5A35AE"/>
+<path fill-rule="evenodd" fill="#5A35AE" d="M310 722H334Q340 722 340 728V756Q340 762 334 762H310Q304 762 304 756V728Q304 722 310 722Z M313 728H331Q334 728 334 731V741Q334 744 331 744H313Q310 744 310 741V731Q310 728 313 728Z"/>
+<rect x="684" y="722" width="36" height="40" rx="6" fill="#5A35AE"/>
+</g>
+</svg>
