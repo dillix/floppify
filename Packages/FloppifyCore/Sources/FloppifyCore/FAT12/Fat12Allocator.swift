@@ -5,10 +5,13 @@ struct Fat12Allocator {
     private var isFree: [Bool]
     private(set) var freeCount: Int
 
-    init(_ bytes: [UInt8], _ geometry: Fat12Geometry) {
+    /// Clusters in `excluding` count as used.
+    init(_ bytes: [UInt8], _ geometry: Fat12Geometry, excluding: Set<Int> = []) {
         let table = Fat12Table(geometry)
         // Indices 0 and 1 are the reserved entries.
-        isFree = [false, false] + geometry.clusters.map { table.entry($0, in: bytes) == Fat12Table.free }
+        isFree = [false, false] + geometry.clusters.map {
+            table.entry($0, in: bytes) == Fat12Table.free && !excluding.contains($0)
+        }
         freeCount = isFree.count { $0 }
     }
 

@@ -91,11 +91,12 @@ public enum ScanDiskFinding: Equatable, Sendable {
 
     public var severity: ScanDiskSeverity {
         switch self {
-        case .bootMediaMismatch, .fatMediaMismatch, .reservedAttributes, .directoryWithSize, .invalidDate:
+        case .bootMediaMismatch, .fatMediaMismatch, .reservedAttributes, .directoryWithSize, .invalidDate,
+             .invalidName:
             .notice
         case .imageSizeMismatch, .unsupportedFormat, .bootGeometryMismatch, .fatCopiesDiffer,
              .invalidLink, .chainLoop, .crossLink, .chainTooLong, .chainTooShort, .lostChain,
-             .unattributedChain, .invalidName, .labelDirectory, .labelWithData, .directoryTooDeep,
+             .unattributedChain, .labelDirectory, .labelWithData, .directoryTooDeep,
              .dotNotDirectory, .dotMissing, .dotMisplaced, .dotWrongCluster,
              .orphanLongName, .longNameChecksumMismatch:
             .error
